@@ -18,13 +18,13 @@ def extract_invoice_number_from_pdf(pdf_path):
 
     # 2. 在文本中匹配发票号码（8~10位数字）
     if full_text.strip():
-        match = re.search(r'发票号码[:：]?\s*(\d{8,20})', full_text)
+        match = re.search(r'发票号码[:：]?\s*(\d{8,30})', full_text)
         if match:
             print(f"直接解析文本找到发票号码: {match.group(1)}")
             return match.group(1)
-        print("直接解析文本未找到发票号码，尝试 OCR 识别...")
 
-
+    print("PDF 文本提取失败或未找到发票号码，尝试 OCR 识别...")
+    return None
     # 3. 如果没匹配到，就转成图片再用 OCR
     pages = convert_from_path(pdf_path, dpi=300)
     ocr_text = ""
@@ -108,39 +108,47 @@ def extract_all_from_tickets(folder_path):
         '公司名称': [],
         '金额': []
     }
+    unfinded_file = []
     for file in os.listdir(folder_path):
         if file.endswith('.pdf'):
+            print(f"正在处理文件: {file}")
             pdf_file = os.path.join(folder_path, file)
             invoice_number = extract_invoice_number_from_pdf(pdf_file)
             if invoice_number:
                 print(f"{pdf_file} -> 发票号码: {invoice_number}")
             else:
                 print(f"{pdf_file} -> 未找到发票号码")
+                unfinded_file.append(file)
                 continue
             company_name = extract_company_name_from_pdf(pdf_file)
             if company_name:
                 print(f"{pdf_file} -> 公司名称: {company_name}")
             else:
                 print(f"{pdf_file} -> 未找到公司名称")
+                unfinded_file.append(file)
                 continue
             amount = extract_amount_from_pdf(pdf_file)
             if amount:
                 print(f"{pdf_file} -> 金额: {amount}")
             else:
                 print(f"{pdf_file} -> 未找到金额")
+                unfinded_file.append(file)
                 continue
             object_name = file.split('-')[0]
             save_dict['物品名称'].append(object_name)
             save_dict['发票号码'].append(invoice_number)
             save_dict['公司名称'].append(company_name)
             save_dict['金额'].append(amount)
+    if unfinded_file:
+        print("以下文件未能成功提取信息:")
+        for file in unfinded_file:
+            print(file)
     return save_dict
     
 
 if __name__ == "__main__":
     # create_xlsx('./test.xlsx', save_dict)
-    save_dict = extract_all_from_tickets('./test_office')
-    print(save_dict)
+    save_dict = extract_all_from_tickets('../水池区网络搭建/')
     create_xlsx('./test.xlsx', save_dict)
     print("所有发票信息已提取并保存到 test.xlsx")
 
